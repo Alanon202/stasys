@@ -6,7 +6,7 @@ use tokio::{
 };
 
 use crate::{
-    core::{manager::{Manager, actions::{is_process_running, run_command_detached}}}, 
+    core::{manager::{Manager, actions::{is_pid_of_name, is_process_running, run_command_detached}}}, 
     log::log_message
 };
 
@@ -93,9 +93,10 @@ pub async fn spawn_lock_watcher(manager: Arc<Mutex<Manager>>) -> JoinHandle<()> 
             // Lock is active — monitor it until it ends or shutdown
             loop {
                 // Snapshot relevant info
-                let (maybe_cmd, was_locked, shutdown, lock_notify) = {
+                let (maybe_pid, maybe_cmd, was_locked, shutdown, lock_notify) = {
                     let mgr = manager.lock().await;
                     (
+                        mgr.state.lock_state.pid,
                         mgr.state.lock_state.command.clone(),
                         mgr.state.lock_state.is_locked,
                         mgr.state.shutdown_flag.clone(),
@@ -107,8 +108,22 @@ pub async fn spawn_lock_watcher(manager: Arc<Mutex<Manager>>) -> JoinHandle<()> 
                     break;
                 }
 
-                // Check if process is still running (if we have a command)
-                let still_active = if let Some(cmd) = maybe_cmd {
+                // Check if the exact process is still running (by PID when available).
+                // Most commands go through `sh -c` so the stored PID is the shell,
+                // not the actual command.  When the PID check fails, fall back to
+                // a name-based scan to avoid false unlock detection.
+                let still_active = if let Some(pid) = maybe_pid {
+                    if let Some(ref cmd) = maybe_cmd {
+                        if is_pid_of_name(pid, cmd).await {
+                            true
+                        } else {
+                            // PID didn't match (e.g. sh -c wrapper) – scan by name
+                            is_process_running(cmd).await
+                        }
+                    } else {
+                        is_pid_of_name(pid, "").await
+                    }
+                } else if let Some(cmd) = maybe_cmd {
                     is_process_running(&cmd).await
                 } else {
                     sleep(Duration::from_millis(500)).await;

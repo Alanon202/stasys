@@ -89,6 +89,24 @@ pub async fn run_command_detached(command: &str) -> Result<u32, Box<dyn std::err
     Ok(pid)
 }
 
+/// Check if a specific PID is alive with the expected process name.
+/// Prevents false positives from orphan processes with the same name
+/// but different PIDs (e.g. multiple hyprlock instances piling up).
+pub async fn is_pid_of_name(pid: u32, expected_cmd: &str) -> bool {
+    let binary_name = std::path::Path::new(
+        expected_cmd.split_whitespace().next().unwrap_or(""),
+    )
+    .file_name()
+    .and_then(|s| s.to_str())
+    .unwrap_or(expected_cmd);
+
+    let comm_path = format!("/proc/{}/comm", pid);
+    match std::fs::read_to_string(&comm_path) {
+        Ok(comm) => comm.trim() == binary_name,
+        Err(_) => false,
+    }
+}
+
 /// Check if a process matching `cmd` is running (by name)
 pub async fn is_process_running(cmd: &str) -> bool {
     if cmd.trim().is_empty() {
