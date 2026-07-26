@@ -379,6 +379,15 @@ pub async fn decr_active_inhibitor(mgr: &mut Manager) {
                 prev, now
             ));
 
+            // Refresh timing references so stale last_activity doesn't
+            // cause the next action to fire immediately.
+            let now_instant = std::time::Instant::now();
+            if let Some(cfg) = &mgr.state.cfg {
+                let debounce = std::time::Duration::from_secs(cfg.debounce_seconds as u64);
+                mgr.state.debounce = Some(now_instant + debounce);
+            }
+            mgr.state.last_activity = now_instant;
+
             // fire resume commands queued (if any)
             mgr.fire_resume_queue().await;
         } else {
