@@ -159,6 +159,19 @@ pub async fn spawn_lock_watcher(manager: Arc<Mutex<Manager>>) -> JoinHandle<()> 
                         mgr.reset().await;
                     }
 
+                    // Kill any remaining lock screen processes so they don't
+                    // pile up across suspend/wake cycles and confuse the
+                    // lock watcher on future unlocks.
+                    if let Some(ref cmd) = mgr.state.lock_state.command {
+                        let binary = cmd.split_whitespace().next().unwrap_or("").to_string();
+                        if !binary.is_empty() {
+                            let _ = tokio::process::Command::new("killall")
+                                .arg("-q")
+                                .arg(&binary)
+                                .spawn();
+                        }
+                    }
+
                     log_message("Lockscreen ended — exiting lock watcher");
                     break;
                 }
