@@ -297,6 +297,14 @@ impl Manager {
                 continue;
             }
 
+            // Skip instant actions — they fire on power-state transitions, not on a timer.
+            // Including them produces stale-past timestamps (timeout=0 + old last_triggered)
+            // which force the idle loop into a 50ms busy-wait, exacerbating any state
+            // mutation into a timer-reset cascade.
+            if action.is_instant() {
+                continue;
+            }
+
             // Calculate next fire time for this action
             let timeout = Duration::from_secs(action.timeout as u64);
             let next_time = if let Some(last_trig) = action.last_triggered {
