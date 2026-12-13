@@ -374,21 +374,16 @@ pub async fn decr_active_inhibitor(mgr: &mut Manager) {
     if now == 0 {
         if !mgr.state.is_paused() {
             log_message(&format!(
-                "Inhibitor removed (count: {} → {}): no more inhibitors → idle timers resumed",
+                "Inhibitor removed (count: {} → {}): no more inhibitors → idle timers resumed, chain restarted",
                 prev, now
             ));
 
-            // Refresh timing references so stale last_activity doesn't
-            // cause the next action to fire immediately.
-            let now_instant = std::time::Instant::now();
-            if let Some(cfg) = &mgr.state.cfg {
-                let debounce = std::time::Duration::from_secs(cfg.debounce_seconds as u64);
-                mgr.state.debounce = Some(now_instant + debounce);
-            }
-            mgr.state.last_activity = now_instant;
-
-            // fire resume commands queued (if any)
-            mgr.fire_resume_queue().await;
+            // Treat inhibitor release like activity: restart the whole chain so the first
+            // action gets its full timeout measured from now. Refreshing last_activity alone
+            // is not enough, because check_timeouts prefers the previous action's
+            // last_triggered, so an action whose deadline elapsed during playback would
+            // fire immediately instead of starting a new countdown.
+            mgr.reset().await;
         } else {
             log_message(&format!(
                 "Inhibitor removed (count: {} → {}): no more inhibitors, but another pause is active - timers remain paused",
