@@ -63,6 +63,7 @@ pub async fn handle_event(manager: &Arc<Mutex<Manager>>, event: Event) {
             log_message("System resumed from suspend - resetting state");
             
             let mut mgr = manager.lock().await;
+            mgr.recheck_media().await;
             mgr.resume(false).await;
             mgr.reset().await;
             wake_idle_tasks(&mgr.state);

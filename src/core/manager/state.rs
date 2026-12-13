@@ -32,14 +32,13 @@ pub struct ManagerState {
     pub media_blocking: bool,
     pub media_playing: bool,
     pub notify: Arc<Notify>,
-    pub paused: bool,
     pub previous_brightness: Option<u32>,
     pub pre_suspend_command: Option<String>,
     pub resume_queue: Vec<IdleActionBlock>,
     pub resume_commands_fired: bool,
     pub shutdown_flag: Arc<Notify>,
     pub start_time: Instant,
-    pub suspend_occured: bool,
+    pub suspended: bool,
 }
 
 impl Default for ManagerState {
@@ -70,14 +69,13 @@ impl Default for ManagerState {
             media_playing: false,
             notify: Arc::new(Notify::new()),
             lock_notify: Arc::new(Notify::new()),
-            paused: false,
             previous_brightness: None,
             pre_suspend_command: None,
             resume_queue: Vec::new(),
             resume_commands_fired: false,
             shutdown_flag: Arc::new(Notify::new()),
             start_time: now,
-            suspend_occured: false,
+            suspended: false,
         }
     }
 }
@@ -143,17 +141,20 @@ impl ManagerState {
             media_playing: false,
             notify: Arc::new(Notify::new()),
             lock_notify: Arc::new(Notify::new()),
-            paused: false,
             previous_brightness: None,
             pre_suspend_command: cfg.pre_suspend_command.clone(),
             resume_queue: Vec::new(),
             resume_commands_fired: false,
             shutdown_flag: Arc::new(Notify::new()),
             start_time: now,
-            suspend_occured: false,
+            suspended: false,
         };
 
         state
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.manually_paused || self.suspended || self.active_inhibitor_count > 0
     }
 
     pub fn is_laptop(&self) -> bool {
@@ -385,5 +386,58 @@ impl Default for ActiveFlags {
             pre_suspend_triggered: false,
             brightness_captured: false,
         }
+    }
+}
+
+#[cfg(test)]
+mod pause_reason_tests {
+    use super::*;
+
+    #[test]
+    fn fresh_state_is_not_paused() {
+        let s = ManagerState::default();
+        assert!(!s.is_paused());
+    }
+
+    #[test]
+    fn inhibitor_survives_suspend_release() {
+        let mut s = ManagerState::default();
+        s.suspended = true;
+        s.active_inhibitor_count = 1;
+
+        assert!(s.is_paused(), "suspended + inhibitor must pause");
+
+        s.suspended = false; // Event::Wake -> resume(false)
+        assert!(s.is_paused(), "inhibitor must still pause after wake");
+
+        s.active_inhibitor_count = 0;
+        assert!(!s.is_paused());
+    }
+
+    #[test]
+    fn suspend_release_without_inhibitors_unpauses() {
+        let mut s = ManagerState::default();
+        s.suspended = true;
+        assert!(s.is_paused());
+        s.suspended = false;
+        assert!(!s.is_paused());
+    }
+
+    #[test]
+    fn manual_pause_is_independent_of_other_reasons() {
+        let mut s = ManagerState::default();
+        s.manually_paused = true;
+        s.suspended = true;
+        s.active_inhibitor_count = 2;
+        assert!(s.is_paused());
+
+        s.manually_paused = false;
+        assert!(s.is_paused(), "suspended + inhibitor still hold");
+
+        s.suspended = false;
+        assert!(s.is_paused(), "inhibitor still holds");
+
+        s.active_inhibitor_count = 0;
+        assert!(!s.is_paused());
     }
 }

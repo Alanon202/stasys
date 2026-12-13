@@ -4,7 +4,7 @@ use futures_util::stream::StreamExt;
 use tokio::task;
 use zbus::{Connection, MatchRule, MessageStream, Proxy};
 
-use crate::core::manager::{helpers::{decr_active_inhibitor, incr_active_inhibitor}, Manager};
+use crate::core::manager::Manager;
 
 // Players that are always considered local (browsers, local video players)
 const ALWAYS_LOCAL_PLAYERS: &[&str] = &[
@@ -42,7 +42,8 @@ pub async fn spawn_media_monitor_dbus(manager: Arc<tokio::sync::Mutex<Manager>>,
     crate::log::log_message("Starting MPRIS media monitor");
 
     task::spawn(async move {
-        let rule = MatchRule::builder()
+        // PlaybackStatus / Metadata changes.
+        let props_rule = MatchRule::builder()
             .msg_type(zbus::message::Type::Signal)
             .interface("org.freedesktop.DBus.Properties")
             .unwrap()
@@ -52,14 +53,48 @@ pub async fn spawn_media_monitor_dbus(manager: Arc<tokio::sync::Mutex<Manager>>,
             .unwrap()
             .build();
 
-        let mut stream = MessageStream::for_match_rule(rule, &conn, None).await.unwrap();
+        // Fix players that exits without emitting a final Stopped/Paused
+        let owner_rule = MatchRule::builder()
+            .msg_type(zbus::message::Type::Signal)
+            .interface("org.freedesktop.DBus")
+            .unwrap()
+            .member("NameOwnerChanged")
+            .unwrap()
+            .path("/org/freedesktop/DBus")
+            .unwrap()
+            .build();
+
+        let mut props_stream = MessageStream::for_match_rule(props_rule, &conn, None).await.unwrap();
+        let mut owner_stream = MessageStream::for_match_rule(owner_rule, &conn, None).await.unwrap();
 
         // Initial check
         update_media_state(&manager, &conn).await;
 
         loop {
-            if let Some(_msg) = stream.next().await {
-                update_media_state(&manager, &conn).await;
+            tokio::select! {
+                msg = props_stream.next() => {
+                    match msg {
+                        Some(Ok(_)) => update_media_state(&manager, &conn).await,
+                        Some(Err(e)) => crate::log::log_message(&format!("MPRIS properties stream error: {e}")),
+                        None => break,
+                    }
+                }
+                msg = owner_stream.next() => {
+                    match msg {
+                        Some(Ok(msg)) => {
+                            // Signal body is (name, old_owner, new_owner).
+                            let names: Result<(String, String, String), _> = msg.body().deserialize();
+                            if let Ok((name, _old, _new)) = names {
+                                if name.starts_with("org.mpris.MediaPlayer2.") {
+                                    crate::log::log_message(&format!("MPRIS owner changed: {name}"));
+                                    update_media_state(&manager, &conn).await;
+                                }
+                            }
+                        }
+                        Some(Err(e)) => crate::log::log_message(&format!("MPRIS owner stream error: {e}")),
+                        None => break,
+                    }
+                }
             }
         }
     });
@@ -76,15 +111,7 @@ async fn update_media_state(manager: &Arc<tokio::sync::Mutex<Manager>>, conn: &C
 
     let any_playing = check_media_playing_zbus(conn, ignore_remote_media, &media_blacklist).await;
     let mut mgr = manager.lock().await;
-    if any_playing && !mgr.state.media_playing {
-        incr_active_inhibitor(&mut mgr).await;
-        mgr.state.media_playing = true;
-        mgr.state.media_blocking = true;
-    } else if !any_playing && mgr.state.media_playing {
-        decr_active_inhibitor(&mut mgr).await;
-        mgr.state.media_playing = false;
-        mgr.state.media_blocking = false;
-    }
+    mgr.apply_media_state(any_playing).await;
 }
 
 pub async fn check_media_playing_zbus(conn: &Connection, ignore_remote_media: bool, media_blacklist: &[String]) -> bool {

@@ -333,19 +333,19 @@ pub async fn trigger_all_idle_actions(mgr: &mut Manager) {
 
 pub async fn incr_active_inhibitor(mgr: &mut Manager) {
     let prev = mgr.state.active_inhibitor_count;
+    let already_paused = mgr.state.is_paused();
     mgr.state.active_inhibitor_count = prev.saturating_add(1);
     let now = mgr.state.active_inhibitor_count;
 
     if prev == 0 {
-        if !mgr.state.manually_paused {
-            mgr.state.paused = true;
+        if already_paused {
             log_message(&format!(
-                "Inhibitor registered (count: {} → {}): first inhibitor active → idle timers paused",
+                "Inhibitor registered (count: {} → {}): first inhibitor active, timers already paused",
                 prev, now
             ));
         } else {
             log_message(&format!(
-                "Inhibitor registered (count: {} → {}): manual pause already active",
+                "Inhibitor registered (count: {} → {}): first inhibitor active → idle timers paused",
                 prev, now
             ));
         }
@@ -372,8 +372,7 @@ pub async fn decr_active_inhibitor(mgr: &mut Manager) {
     let now = mgr.state.active_inhibitor_count;
 
     if now == 0 {
-        if !mgr.state.manually_paused {
-            mgr.state.paused = false;
+        if !mgr.state.is_paused() {
             log_message(&format!(
                 "Inhibitor removed (count: {} → {}): no more inhibitors → idle timers resumed",
                 prev, now
@@ -392,7 +391,7 @@ pub async fn decr_active_inhibitor(mgr: &mut Manager) {
             mgr.fire_resume_queue().await;
         } else {
             log_message(&format!(
-                "Inhibitor removed (count: {} → {}): manual pause still active, timers remain paused",
+                "Inhibitor removed (count: {} → {}): no more inhibitors, but another pause is active - timers remain paused",
                 prev, now
             ));
         }

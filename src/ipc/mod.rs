@@ -55,7 +55,7 @@ pub async fn spawn_ipc_socket_with_listener(
                                                     let idle_time = mgr.state.last_activity.elapsed();
                                                     let uptime = mgr.state.start_time.elapsed();
                                                     let manually_inhibited = mgr.state.manually_paused;
-                                                    let paused = mgr.state.paused;
+                                                    let paused = mgr.state.is_paused();
                                                     let media_blocking = mgr.state.media_blocking;
                                                     let cfg_clone = mgr.state.cfg.clone();
 
@@ -226,7 +226,7 @@ pub async fn spawn_ipc_socket_with_listener(
                                                         let idle_time = mgr.state.last_activity.elapsed();
                                                         let uptime = mgr.state.start_time.elapsed();
                                                         let manually_inhibited = mgr.state.manually_paused;
-                                                        let paused = mgr.state.paused;
+                                                        let paused = mgr.state.is_paused();
                                                         let media_blocking = mgr.state.media_blocking;
                                                         let cfg_clone = mgr.state.cfg.clone();
 
@@ -243,7 +243,7 @@ pub async fn spawn_ipc_socket_with_listener(
                                                             Err(_) => false,
                                                         };
 
-                                                        let idle_inhibited = paused || app_blocking || manually_inhibited;
+                                                        let idle_inhibited = paused || app_blocking;
 
                                                         break if as_json {
                                                             // Load active profile for JSON tooltip

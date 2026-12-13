@@ -157,7 +157,10 @@ impl Manager {
                     let new_action_index = self.state.action_index;
                     let actions = self.state.get_active_actions_mut();
                     if new_action_index < actions.len() {
-                        actions[new_action_index].last_triggered = Some(debounce_end); 
+                        actions[new_action_index].last_triggered = Some(debounce_end);
+                        for a in actions.iter_mut().skip(new_action_index + 1) {
+                            a.last_triggered = None;
+                        }
                     } else {
                         // If at the end, reset last_triggered for the last action
                         if lock_index < actions.len() {
@@ -179,7 +182,7 @@ impl Manager {
 
     // Check whether we have been idle enough to elapse one of the timeouts
     pub async fn check_timeouts(&mut self) {
-        if self.state.paused || self.state.manually_paused {
+        if self.state.is_paused() {
             return;
         }
 
@@ -278,7 +281,7 @@ impl Manager {
 
 
     pub fn next_action_instant(&self) -> Option<Instant> {
-        if self.state.paused || self.state.manually_paused {
+        if self.state.is_paused() {
             return None;
         }
 
@@ -412,8 +415,8 @@ impl Manager {
         if manual {
             self.state.manually_paused = true;
             log_message("Idle timers manually paused");
-        } else if !self.state.manually_paused {
-            self.state.paused = true;
+        } else {
+            self.state.suspended = true;
             log_message("Idle timers automatically paused");
         }
     }
@@ -422,21 +425,27 @@ impl Manager {
         if manually {
             if self.state.manually_paused {
                 self.state.manually_paused = false;
-                
-                if self.state.active_inhibitor_count == 0 {
-                    self.state.paused = false;
-                    log_message("Idle timers manually resumed");
-                } else {
+
+                if self.state.is_paused() {
                     log_message(&format!(
                         "Manual pause cleared, but {} inhibitor(s) still active - timers remain paused",
                         self.state.active_inhibitor_count
                     ));
+                } else {
+                    log_message("Idle timers manually resumed");
                 }
             }
-        } else if !self.state.manually_paused && self.state.paused {
-            // This is called by decr_active_inhibitor when count reaches 0
-            self.state.paused = false;
-            log_message("Idle timers automatically resumed");
+        } else if self.state.suspended {
+            self.state.suspended = false;
+
+            if self.state.is_paused() {
+                log_message(&format!(
+                    "Suspend hold cleared, but {} inhibitor(s) still active - timers remain paused",
+                    self.state.active_inhibitor_count
+                ));
+            } else {
+                log_message("Idle timers automatically resumed");
+            }
         }
     }
 
@@ -446,6 +455,17 @@ impl Manager {
         } else {
             self.resume(true).await;
         }
+    }
+
+    pub async fn apply_media_state(&mut self, playing: bool) {
+        if playing && !self.state.media_playing {
+            crate::core::manager::helpers::incr_active_inhibitor(self).await;
+            self.state.media_playing = true;
+        } else if !playing && self.state.media_playing {
+            crate::core::manager::helpers::decr_active_inhibitor(self).await;
+            self.state.media_playing = false;
+        }
+        self.state.media_blocking = self.state.media_playing;
     }
 
     pub async fn recheck_media(&mut self) {
@@ -463,16 +483,7 @@ impl Manager {
 
         // sync check (pactl + mpris). 
         let playing = crate::core::services::media::check_media_playing_zbus(&conn, ignore_remote, &media_blacklist).await;
-
-        // Only change state via the helpers so behaviour stays consistent:
-        if playing && !self.state.media_playing {
-            // call the same helper the monitor uses
-            crate::core::manager::helpers::incr_active_inhibitor(self).await;
-            self.state.media_playing = true;
-        } else if !playing && self.state.media_playing {
-            crate::core::manager::helpers::decr_active_inhibitor(self).await;
-            self.state.media_playing = false;
-        }
+        self.apply_media_state(playing).await;
     }
     pub async fn shutdown(&mut self) {
         self.state.shutdown_flag.notify_waiters();

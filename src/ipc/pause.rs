@@ -235,8 +235,7 @@ async fn pause_for_duration(
                 false
             };
 
-            if mgr.state.active_inhibitor_count == 0 {
-                mgr.state.paused = false;
+            if !mgr.state.is_paused() {
                 log_message(&format!("Auto-resuming after {}", reason_clone));
            
                 // Send notification - manual pause lifted and fully resumed
