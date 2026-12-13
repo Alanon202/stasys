@@ -1,6 +1,6 @@
 [package]
 name = "stasys"
-version = "0.7.7"
+version = "0.7.8"
 edition = "2024"
 authors = ["Dustin Pilgrim <dustin.pilgrim1997@gmail.com>", "Alanon202 (fork maintainer)"]
 description = "A simple yet powerful lightweight Wayland idle manager written in Rust. (STABLE FORK using v0.7.0 as a base)"
@@ -23,7 +23,6 @@ strip = true        # Remove debug symbols
 
 [dependencies]
 clap = { version = "4.5.51", features = ["derive"] }
-ctrlc = "3.5.1"
 dirs = "6.0.0"
 eyre = "0.6.12"
 futures-util = "0.3.31"
@@ -34,12 +33,10 @@ procfs = { version = "0.18.0", default-features = false }
 regex-lite = "0.1.6"
 rune-cfg = "0.1.33"
 serde_json = "1.0.145"
-signal-hook = "0.3.18"
 time = { version = "0.3.37", features = ["formatting", "local-offset", "macros"] }
 tokio = { version = "1.48.0", default-features = false, features = ["rt", "sync", "net", "time", "process", "macros", "io-util", "signal"] }
 wayland-client = "0.31.11"
 wayland-protocols = { version = "0.32.9", features = ["client", "unstable", "staging"] }
-wayland-protocols-wlr = { version = "0.3.9", features = ["client"] }
 zbus = { version = "5.12.0", default-features = false, features = ["tokio"] }
 zbus_macros = "5.12.0"
 zvariant = "5.8.0"
