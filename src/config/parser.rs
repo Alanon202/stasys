@@ -1,6 +1,6 @@
 use eyre::{Result, eyre, WrapErr};
 use regex_lite::Regex;
-use rune_cfg::{RuneConfig, Value};
+use rune_cfg::{RuneConfig, RuneError, Value};
 use std::path::PathBuf;
 
 use crate::{
@@ -30,6 +30,23 @@ fn is_special_key(key: &str) -> bool {
             | "debounce_seconds" | "debounce-seconds"
             | "notify_on_unpause" | "notify-on-unpause"
     )
+}
+
+/// Both underscore and hyphen spellings of the settings values are accepted.
+fn get_config<T>(config: &RuneConfig, key: &str) -> Result<T, RuneError>
+where
+    T: TryFrom<Value, Error = RuneError>,
+{
+    config
+        .get::<T>(&format!("stasys.{key}"))
+        .or_else(|_| config.get::<T>(&format!("stasys.{}", key.replace('_', "-"))))
+}
+
+/// Same as [`get_config`] but for raw values (arrays, regex values, ...).
+fn get_config_value(config: &RuneConfig, key: &str) -> Result<Value, RuneError> {
+    config
+        .get_value(&format!("stasys.{key}"))
+        .or_else(|_| config.get_value(&format!("stasys.{}", key.replace('_', "-"))))
 }
 
 fn collect_actions(config: &RuneConfig, path: &str) -> Result<Vec<IdleActionBlock>> {
@@ -149,27 +166,16 @@ fn load_merged_config() -> Result<RuneConfig> {
 }
 
 // --- main loader ---
-pub fn load_config() -> Result<StasisConfig> {
+pub fn load_config() -> Result<StasysConfig> {
     let config = load_merged_config().wrap_err("failed to load layered configuration")?;
 
-    let pre_suspend_command = config
-        .get::<String>("stasis.pre_suspend_command")
-        .or_else(|_| config.get::<String>("stasis.pre-suspend-command"))
-        .ok();
+    let pre_suspend_command = get_config::<String>(&config, "pre_suspend_command").ok();
 
-    let monitor_media = config
-        .get::<bool>("stasis.monitor_media")
-        .or_else(|_| config.get::<bool>("stasis.monitor-media"))
-        .unwrap_or(true);
+    let monitor_media = get_config::<bool>(&config, "monitor_media").unwrap_or(true);
 
-    let ignore_remote_media = config
-        .get::<bool>("stasis.ignore_remote_media")
-        .or_else(|_| config.get::<bool>("stasis.ignore-remote-media"))
-        .unwrap_or(true);
+    let ignore_remote_media = get_config::<bool>(&config, "ignore_remote_media").unwrap_or(true);
 
-    let media_blacklist: Vec<String> = config
-        .get_value("stasis.media_blacklist")
-        .or_else(|_| config.get_value("stasis.media-blacklist"))
+    let media_blacklist: Vec<String> = get_config_value(&config, "media_blacklist")
         .ok()
         .and_then(|v| match v {
             Value::Array(arr) => Some(
@@ -184,19 +190,11 @@ pub fn load_config() -> Result<StasisConfig> {
         })
         .unwrap_or_default();
 
-    let respect_wayland_inhibitors = config
-        .get::<bool>("stasis.respect_wayland_inhibitors")
-        .or_else(|_| config.get::<bool>("stasis.respect-wayland-inhibitors"))
-        .unwrap_or(true);
+    let respect_wayland_inhibitors = get_config::<bool>(&config, "respect_wayland_inhibitors").unwrap_or(true);
 
-    let notify_on_unpause = config
-        .get::<bool>("stasis.notify_on_unpause")
-        .or_else(|_| config.get::<bool>("stasis.notify-on-unpause"))
-        .unwrap_or(false);
+    let notify_on_unpause = get_config::<bool>(&config, "notify_on_unpause").unwrap_or(false);
 
-    let lid_close_action = config
-        .get::<String>("stasis.lid_close_action")
-        .or_else(|_| config.get::<String>("stasis.lid-close-action"))
+    let lid_close_action = get_config::<String>(&config, "lid_close_action")
         .ok()
         .map(|s| match s.trim() {
             "ignore" => LidCloseAction::Ignore,
@@ -206,9 +204,7 @@ pub fn load_config() -> Result<StasisConfig> {
         })
         .unwrap_or(LidCloseAction::Ignore);
 
-    let lid_open_action = config
-        .get::<String>("stasis.lid_open_action")
-        .or_else(|_| config.get::<String>("stasis.lid-open-action"))
+    let lid_open_action = get_config::<String>(&config, "lid_open_action")
         .ok()
         .map(|s| match s.trim() {
             "ignore" => LidOpenAction::Ignore,
@@ -217,14 +213,9 @@ pub fn load_config() -> Result<StasisConfig> {
         })
         .unwrap_or(LidOpenAction::Ignore);
 
-    let debounce_seconds = config
-        .get::<u8>("stasis.debounce_seconds")
-        .or_else(|_| config.get::<u8>("stasis.debounce-seconds"))
-        .unwrap_or(0u8);
+    let debounce_seconds = get_config::<u8>(&config, "debounce_seconds").unwrap_or(0u8);
 
-    let inhibit_apps: Vec<AppInhibitPattern> = config
-        .get_value("stasis.inhibit_apps")
-        .or_else(|_| config.get_value("stasis.inhibit-apps"))
+    let inhibit_apps: Vec<AppInhibitPattern> = get_config_value(&config, "inhibit_apps")
         .ok()
         .and_then(|v| match v {
             Value::Array(arr) => Some(
@@ -245,7 +236,7 @@ pub fn load_config() -> Result<StasisConfig> {
         ChassisKind::Laptop => {
             let mut all = Vec::new();
             // Collect with "ac." prefix
-            let ac_actions = collect_actions(&config, "stasis.on_ac")?
+            let ac_actions = collect_actions(&config, "stasys.on_ac")?
                 .into_iter()
                 .map(|mut a| {
                     a.name = format!("ac.{}", a.name);
@@ -254,7 +245,7 @@ pub fn load_config() -> Result<StasisConfig> {
             all.extend(ac_actions);
             
             // Collect with "battery." prefix
-            let battery_actions = collect_actions(&config, "stasis.on_battery")?
+            let battery_actions = collect_actions(&config, "stasys.on_battery")?
                 .into_iter()
                 .map(|mut a| {
                     a.name = format!("battery.{}", a.name);
@@ -264,7 +255,7 @@ pub fn load_config() -> Result<StasisConfig> {
             
             all
         }   
-        ChassisKind::Desktop => collect_actions(&config, "stasis")?,
+        ChassisKind::Desktop => collect_actions(&config, "stasys")?,
     };
 
     if actions.is_empty() {
@@ -304,7 +295,7 @@ pub fn load_config() -> Result<StasisConfig> {
         log_message(&details);
     }
 
-    Ok(StasisConfig {
+    Ok(StasysConfig {
         actions,
         pre_suspend_command,
         monitor_media,
@@ -320,28 +311,17 @@ pub fn load_config() -> Result<StasisConfig> {
 }
 
 // --- load config from specific path (for profiles) ---
-pub fn load_config_from_path(path: &PathBuf) -> Result<StasisConfig> {
+pub fn load_config_from_path(path: &PathBuf) -> Result<StasysConfig> {
     let config = RuneConfig::from_file(path)
         .wrap_err(format!("failed to parse config file: {:?}", path))?;
 
-    let pre_suspend_command = config
-        .get::<String>("stasis.pre_suspend_command")
-        .or_else(|_| config.get::<String>("stasis.pre-suspend-command"))
-        .ok();
+    let pre_suspend_command = get_config::<String>(&config, "pre_suspend_command").ok();
 
-    let monitor_media = config
-        .get::<bool>("stasis.monitor_media")
-        .or_else(|_| config.get::<bool>("stasis.monitor-media"))
-        .unwrap_or(true);
+    let monitor_media = get_config::<bool>(&config, "monitor_media").unwrap_or(true);
 
-    let ignore_remote_media = config
-        .get::<bool>("stasis.ignore_remote_media")
-        .or_else(|_| config.get::<bool>("stasis.ignore-remote-media"))
-        .unwrap_or(true);
+    let ignore_remote_media = get_config::<bool>(&config, "ignore_remote_media").unwrap_or(true);
 
-    let media_blacklist: Vec<String> = config
-        .get_value("stasis.media_blacklist")
-        .or_else(|_| config.get_value("stasis.media-blacklist"))
+    let media_blacklist: Vec<String> = get_config_value(&config, "media_blacklist")
         .ok()
         .and_then(|v| match v {
             Value::Array(arr) => Some(
@@ -356,24 +336,13 @@ pub fn load_config_from_path(path: &PathBuf) -> Result<StasisConfig> {
         })
         .unwrap_or_default();
 
-    let respect_wayland_inhibitors = config
-        .get::<bool>("stasis.respect_wayland_inhibitors")
-        .or_else(|_| config.get::<bool>("stasis.respect-wayland-inhibitors"))
-        .unwrap_or(true);
+    let respect_wayland_inhibitors = get_config::<bool>(&config, "respect_wayland_inhibitors").unwrap_or(true);
 
-    let notify_on_unpause = config
-        .get::<bool>("stasis.notify_on_unpause")
-        .or_else(|_| config.get::<bool>("stasis.notify-on-unpause"))
-        .unwrap_or(false);
+    let notify_on_unpause = get_config::<bool>(&config, "notify_on_unpause").unwrap_or(false);
 
-    let debounce_seconds = config
-        .get::<u8>("stasis.debounce_seconds")
-        .or_else(|_| config.get::<u8>("stasis.debounce-seconds"))
-        .unwrap_or(0u8);
+    let debounce_seconds = get_config::<u8>(&config, "debounce_seconds").unwrap_or(0u8);
 
-    let lid_close_action = config
-        .get::<String>("stasis.lid_close_action")
-        .or_else(|_| config.get::<String>("stasis.lid-close-action"))
+    let lid_close_action = get_config::<String>(&config, "lid_close_action")
         .ok()
         .map(|s| match s.trim() {
             "ignore" => LidCloseAction::Ignore,
@@ -383,9 +352,7 @@ pub fn load_config_from_path(path: &PathBuf) -> Result<StasisConfig> {
         })
         .unwrap_or(LidCloseAction::Ignore);
 
-    let lid_open_action = config
-        .get::<String>("stasis.lid_open_action")
-        .or_else(|_| config.get::<String>("stasis.lid-open-action"))
+    let lid_open_action = get_config::<String>(&config, "lid_open_action")
         .ok()
         .map(|s| match s.trim() {
             "ignore" => LidOpenAction::Ignore,
@@ -394,9 +361,7 @@ pub fn load_config_from_path(path: &PathBuf) -> Result<StasisConfig> {
         })
         .unwrap_or(LidOpenAction::Ignore);
 
-    let inhibit_apps: Vec<AppInhibitPattern> = config
-        .get_value("stasis.inhibit_apps")
-        .or_else(|_| config.get_value("stasis.inhibit-apps"))
+    let inhibit_apps: Vec<AppInhibitPattern> = get_config_value(&config, "inhibit_apps")
         .ok()
         .and_then(|v| match v {
             Value::Array(arr) => Some(
@@ -416,8 +381,8 @@ pub fn load_config_from_path(path: &PathBuf) -> Result<StasisConfig> {
     let actions = match chassis {
         ChassisKind::Laptop => {
             // Try to load laptop-specific blocks first
-            let ac_actions_result = collect_actions(&config, "stasis.on_ac");
-            let battery_actions_result = collect_actions(&config, "stasis.on_battery");
+            let ac_actions_result = collect_actions(&config, "stasys.on_ac");
+            let battery_actions_result = collect_actions(&config, "stasys.on_battery");
 
             // If both AC and battery blocks exist AND have actions, use them
             if ac_actions_result.is_ok() && battery_actions_result.is_ok() {
@@ -439,16 +404,16 @@ pub fn load_config_from_path(path: &PathBuf) -> Result<StasisConfig> {
 
                 // If both are empty, fall back to desktop-style (universal) config
                 if ac_actions.is_empty() && battery_actions.is_empty() {
-                    collect_actions(&config, "stasis")?
+                    collect_actions(&config, "stasys")?
                 } else {
                     [ac_actions, battery_actions].concat()
                 }
             } else {
                 // Fall back to desktop-style config (universal actions)
-                collect_actions(&config, "stasis")?
+                collect_actions(&config, "stasys")?
             }
         }
-        ChassisKind::Desktop => collect_actions(&config, "stasis")?,
+        ChassisKind::Desktop => collect_actions(&config, "stasys")?,
     };
 
     log_message(&format!("Loaded configuration from: {:?}", path));
@@ -470,7 +435,7 @@ pub fn load_config_from_path(path: &PathBuf) -> Result<StasisConfig> {
         log_message(&details);
     }
 
-    Ok(StasisConfig {
+    Ok(StasysConfig {
         actions,
         pre_suspend_command,
         monitor_media,
@@ -484,3 +449,5 @@ pub fn load_config_from_path(path: &PathBuf) -> Result<StasisConfig> {
         notify_on_unpause,
     })
 }
+
+

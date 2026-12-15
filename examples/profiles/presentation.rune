@@ -1,7 +1,7 @@
 # Presentation Profile - No idle, maximum brightness
 # Use: stasys profile presentation
 
-stasis:
+stasys:
   monitor_media false
   respect_idle_inhibitors false
   ignore_remote_media true

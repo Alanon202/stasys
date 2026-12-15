@@ -4,7 +4,7 @@
 > **Goal:** Keep v0.7.0 stability with selective bug fixes from later versions.
 
 <p align="center">
-  <img src="assets/stasis.png" alt="Stasis Logo" width="200"/>
+  <img src="assets/stasys.png" alt="Stasys Logo" width="200"/>
 </p>
 
 <h1 align="center">Stasys</h1>
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/github/last-commit/saltnpepper97/stasis?style=for-the-badge&color=%2328A745" alt="GitHub last commit"/>
+  <img src="https://img.shields.io/github/last-commit/alanon202/stasys?style=for-the-badge&color=%2328A745" alt="GitHub last commit"/>
   <img src="https://img.shields.io/badge/License-MIT-E5534B?style=for-the-badge" alt="MIT License"/>
   <img src="https://img.shields.io/badge/Wayland-00BFFF?style=for-the-badge&logo=wayland&logoColor=white" alt="Wayland"/>
   <img src="https://img.shields.io/badge/Rust-1.89+-orange?style=for-the-badge&logo=rust&logoColor=white" alt="Rust"/>
@@ -161,7 +161,7 @@ Stasys uses **[RUNE](https://github.com/saltnpepper97/rune-cfg)**—a purpose-bu
 ### Example Configuration
 
 ```rune
-stasis:
+stasys:
   pre_suspend_command "hyprlock"
   monitor_media true
   ignore_remote_media true

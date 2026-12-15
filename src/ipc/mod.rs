@@ -182,7 +182,7 @@ pub async fn spawn_ipc_socket_with_listener(
                                                 let _ = std::fs::remove_file(SOCKET_PATH);
                                                 std::process::exit(0);
                                             });
-                                            "Stopping Stasis...".to_string()
+                                            "Stopping Stasys...".to_string()
                                         }
 
                                         "toggle_inhibit" => {

@@ -82,7 +82,7 @@ pub enum LidOpenAction {
 }
 
 #[derive(Debug, Clone)]
-pub struct StasisConfig {
+pub struct StasysConfig {
     pub actions: Vec<IdleActionBlock>,
     pub debounce_seconds: u8,
     pub inhibit_apps: Vec<AppInhibitPattern>,

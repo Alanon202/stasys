@@ -1,7 +1,7 @@
 # Gaming Profile - Gaming apps inhibited
 # Use: stasys profile gaming
 
-stasis:
+stasys:
   monitor_media false
   respect_idle_inhibitors true
   ignore_remote_media true

@@ -13,7 +13,7 @@ use zbus::Connection;
 
 pub use self::state::ManagerState;
 use crate::{
-    config::model::{IdleAction, StasisConfig}, 
+    config::model::{IdleAction, StasysConfig},
     core::manager::{
         actions::{is_process_running, run_command_detached},
         helpers::{restore_brightness, run_action},
@@ -32,7 +32,7 @@ pub struct Manager {
 }
 
 impl Manager {
-    pub fn new(cfg: Arc<StasisConfig>) -> Self {
+    pub fn new(cfg: Arc<StasysConfig>) -> Self {
         Self {
             state: ManagerState::new(cfg),
             spawned_tasks: Vec::new(),

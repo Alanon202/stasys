@@ -6,10 +6,10 @@
 default_timeout 300  # 5 minute(s)
 
 # Everything related to your configuration goes under this block
-# stasis:
+# stasys:
 # ...
 # end
-stasis:
+stasys:
   pre_suspend_command "hyprlock"
   monitor_media true
   ignore_remote_media true
@@ -72,7 +72,7 @@ stasis:
   # laptop-only AC actions
   on_ac:
     # define an instant action by giving it a timeout of 0
-    # these actions run when stasis first starts depending on
+    # these actions run when stasys first starts depending on
     # your current action block (i.e. ac or battery) OR if you change
     # from ac -> battery OR battery -> ac
     custom-brightness-instant:

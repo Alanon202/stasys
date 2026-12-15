@@ -1,7 +1,7 @@
 # Work Profile - Longer timeouts, meeting apps inhibited
 # Use: stasys profile work
 
-stasis:
+stasys:
   monitor_media true
   respect_idle_inhibitors true
   ignore_remote_media true

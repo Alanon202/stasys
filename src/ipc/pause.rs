@@ -241,7 +241,7 @@ async fn pause_for_duration(
                 // Send notification - manual pause lifted and fully resumed
                 if should_notify {
                     send_notification(
-                        "Stasis resumed",
+                        "Stasys resumed",
                         &notification_msg_clone
                     ).await;
                 }
@@ -260,7 +260,7 @@ async fn pause_for_duration(
                         "inhibitors"
                     };
                     send_notification(
-                        "Stasis - manual pause expired",
+                        "Stasys - manual pause expired",
                         &format!(
                             "Manual pause timer expired, but {} {} still active. Timers remain paused.",
                             mgr.state.active_inhibitor_count,
@@ -330,7 +330,7 @@ pub async fn handle_pause_command(
                     'pause' (indefinite)\n  \
                     'pause for <duration>' (e.g., 'pause for 5m')\n  \
                     'pause until <time>' (e.g., 'pause until 1:30pm')\n\n\
-                    For more help: 'stasis pause help'"
+                    For more help: 'stasys pause help'"
                 ))
             }
         }
@@ -340,7 +340,7 @@ pub async fn handle_pause_command(
 async fn send_notification(summary: &str, body: &str) {
     if let Err(e) = tokio::process::Command::new("notify-send")
         .arg("-a")
-        .arg("stasis")
+        .arg("stasys")
         .arg(summary)
         .arg(body)
         .spawn()

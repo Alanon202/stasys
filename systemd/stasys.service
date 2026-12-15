@@ -1,5 +1,5 @@
 [Unit]
-Description=Stasys Wayland Idle Manager (Stasis Stable Fork)
+Description=Stasys Wayland Idle Manager
 PartOf=graphical-session.target
 After=graphical-session.target
 

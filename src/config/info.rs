@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, time::Duration};
-use crate::{config::model::StasisConfig, core::utils};
+use crate::{config::model::StasysConfig, core::utils};
 
-impl StasisConfig {
+impl StasysConfig {
     pub fn pretty_print(
         &self,
         idle_time: Option<Duration>,

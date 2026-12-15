@@ -4,21 +4,21 @@ use tokio::process::Command;
 use serde_json::Value;
 use procfs::process::all_processes;
 
-use crate::config::model::StasisConfig;
+use crate::config::model::StasysConfig;
 use crate::core::manager::helpers::{decr_active_inhibitor, incr_active_inhibitor};
 use crate::log::log_message;
 use crate::core::manager::Manager;
 
 /// Tracks currently running apps to inhibit idle
 pub struct AppInhibitor {
-    cfg: Arc<StasisConfig>,
+    cfg: Arc<StasysConfig>,
     active_apps: HashSet<String>,
     desktop: String,
     manager: Arc<Mutex<Manager>>,
 }
 
 impl AppInhibitor {
-    pub fn new(cfg: Arc<StasisConfig>, manager: Arc<Mutex<Manager>>) -> Self {
+    pub fn new(cfg: Arc<StasysConfig>, manager: Arc<Mutex<Manager>>) -> Self {
         let desktop = std::env::var("XDG_CURRENT_DESKTOP")
             .unwrap_or_default()
             .to_lowercase();
@@ -34,7 +34,7 @@ impl AppInhibitor {
     }
 
     /// Update the config reference when config is reloaded
-    pub async fn update_from_config(&mut self, cfg: &StasisConfig) {
+    pub async fn update_from_config(&mut self, cfg: &StasysConfig) {
         self.cfg = Arc::new(cfg.clone());
     }
 
@@ -183,7 +183,7 @@ impl AppInhibitor {
 
 pub async fn spawn_app_inhibit_task(
     manager: Arc<Mutex<Manager>>,
-    cfg: Arc<StasisConfig>,
+    cfg: Arc<StasysConfig>,
 ) -> Arc<Mutex<AppInhibitor>> {
     let inhibitor = Arc::new(Mutex::new(AppInhibitor::new(cfg.clone(), Arc::clone(&manager))));
 

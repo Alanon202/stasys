@@ -17,7 +17,7 @@ pub async fn handle_client_command(cmd: &Command) -> Result<()> {
         Command::Pause { args } => handle_pause(args).await,
         Command::Reload => handle_simple_command("reload", "Configuration reloaded successfully").await,
         Command::Resume => handle_simple_command("resume", "Idle timers resumed").await,
-        Command::Stop => handle_simple_command("stop", "Stasis daemon stopped").await,
+        Command::Stop => handle_simple_command("stop", "Stasys daemon stopped").await,
         Command::ToggleInhibit => handle_toggle_inhibit().await,
         Command::Profile { name } => handle_profile(name).await,
     }
@@ -43,16 +43,16 @@ async fn handle_info(json: bool) -> Result<()> {
                     if json {
                         println!(r#"{{"text":"", "alt": "not_running", "tooltip":"Connection timeout"}}"#);
                     } else {
-                        eprintln!("Timeout reading from Stasis");
+                        eprintln!("Timeout reading from Stasys");
                     }
                 }
             }
         }
         Ok(Err(_)) | Err(_) => {
             if json {
-                println!(r#"{{"text":"", "alt": "not_running", "tooltip":"No running Stasis instance found"}}"#);
+                println!(r#"{{"text":"", "alt": "not_running", "tooltip":"No running Stasys instance found"}}"#);
             } else {
-                eprintln!("No running Stasis instance found");
+                eprintln!("No running Stasys instance found");
                 process::exit(1);
             }
         }
@@ -84,7 +84,7 @@ async fn handle_trigger(step: &str) -> Result<()> {
             }
         }
         Ok(Err(_)) | Err(_) => {
-            eprintln!("No running Stasis instance found");
+            eprintln!("No running Stasys instance found");
             process::exit(1);
         }
     }
@@ -104,7 +104,7 @@ async fn handle_list_actions() -> Result<()> {
             }
         }
         Ok(Err(_)) | Err(_) => {
-            eprintln!("No running Stasis instance found");
+            eprintln!("No running Stasys instance found");
             process::exit(1);
         }
     }
@@ -152,7 +152,7 @@ async fn handle_pause(args: &[String]) -> Result<()> {
             }
         }
         Ok(Err(_)) | Err(_) => {
-            eprintln!("No running Stasis instance found");
+            eprintln!("No running Stasys instance found");
             process::exit(1);
         }
     }
@@ -172,7 +172,7 @@ async fn handle_toggle_inhibit() -> Result<()> {
             }
         }
         Ok(Err(_)) | Err(_) => {
-            eprintln!("No running Stasis instance found");
+            eprintln!("No running Stasys instance found");
             process::exit(1);
         }
     }
@@ -207,7 +207,7 @@ async fn handle_simple_command(command: &str, success_msg: &str) -> Result<()> {
             }
         }
         Ok(Err(_)) | Err(_) => {
-            eprintln!("No running Stasis instance found");
+            eprintln!("No running Stasys instance found");
             process::exit(1);
         }
     }
@@ -232,11 +232,11 @@ async fn handle_profile(name: &str) -> Result<()> {
                     }
                 }
                 Ok(Err(e)) => eprintln!("Failed to read response: {}", e),
-                Err(_) => eprintln!("Timeout reading from Stasis"),
+                Err(_) => eprintln!("Timeout reading from Stasys"),
             }
         }
         Ok(Err(_)) | Err(_) => {
-            eprintln!("No running Stasis instance found");
+            eprintln!("No running Stasys instance found");
             process::exit(1);
         }
     }

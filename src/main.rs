@@ -23,7 +23,7 @@ async fn main() -> Result<()> {
     let args = Args::parse();
     
     if var("WAYLAND_DISPLAY").is_err() {
-        eprintln!("Warn: Stasis requires wayland to run.");
+        eprintln!("Warn: Stasys requires wayland to run.");
         exit(1);
     }
 
@@ -36,7 +36,7 @@ async fn main() -> Result<()> {
     let just_help_or_version = std::env::args().any(|a| matches!(a.as_str(), "-V" | "--version" | "-h" | "--help" | "help"));
     if UnixStream::connect(SOCKET_PATH).await.is_ok() {
         if !just_help_or_version {
-            eprintln!("Another instance of Stasis is already running");
+            eprintln!("Another instance of Stasys is already running");
         }
         log_error_message("Another instance is already running.");
         return Ok(());

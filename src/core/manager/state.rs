@@ -3,7 +3,7 @@ use std::{sync::Arc, time::{Duration, Instant}};
 use tokio::sync::Notify;
 
 use crate::{
-    config::model::{IdleAction, IdleActionBlock, StasisConfig}, log::log_message
+    config::model::{IdleAction, IdleActionBlock, StasysConfig}, log::log_message
 };
 use crate::core::utils::{detect_chassis, ChassisKind};
 
@@ -16,7 +16,7 @@ pub struct ManagerState {
     pub app_inhibit_debounce: Option<Instant>,
     pub battery_actions: Vec<IdleActionBlock>,
     pub brightness_device: Option<String>,
-    pub cfg: Option<Arc<StasisConfig>>,
+    pub cfg: Option<Arc<StasysConfig>>,
     pub chassis: ChassisType, 
     pub compositor_managed: bool,
     pub current_block: String,
@@ -81,7 +81,7 @@ impl Default for ManagerState {
 }
 
 impl ManagerState {
-    pub fn new(cfg: Arc<StasisConfig>) -> Self { 
+    pub fn new(cfg: Arc<StasysConfig>) -> Self { 
         let default_actions: Vec<_> = cfg
             .actions
             .iter()
@@ -241,7 +241,7 @@ impl ManagerState {
             .collect()
     }
 
-    pub async fn update_from_config(&mut self, cfg: &StasisConfig) {
+    pub async fn update_from_config(&mut self, cfg: &StasysConfig) {
         self.active_flags = ActiveFlags::default();
         self.previous_brightness = None;
         self.pre_suspend_command = cfg.pre_suspend_command.clone();
@@ -349,7 +349,7 @@ impl Default for LockState {
 }
 
 impl LockState {
-    pub fn from_config(cfg: &StasisConfig) -> Self {
+    pub fn from_config(cfg: &StasysConfig) -> Self {
         // Find the first LockScreen action (there should usually be one)
         let lock_action = cfg.actions.iter().find(|a| a.kind == IdleAction::LockScreen);
 

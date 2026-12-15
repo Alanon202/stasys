@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 #[derive(Parser, Debug)]
 #[command(
-    name = "Stasis",
+    name = "Stasys",
     version = env!("CARGO_PKG_VERSION")
 )]
 pub struct Args {
@@ -17,7 +17,7 @@ pub struct Args {
 
 #[derive(Subcommand, Debug)]
 pub enum Command {
-    #[command(about = "Reload the configuration without restarting Stasis")]
+    #[command(about = "Reload the configuration without restarting Stasys")]
     Reload,
     
     #[command(about = "Pause all timers indefinitely, for a duration, or until a time", disable_help_flag = true)]
@@ -45,7 +45,7 @@ pub enum Command {
     #[command(about = "Toggle manual idle inhibition (for status bars such as Waybar)")]
     ToggleInhibit,
     
-    #[command(about = "Stop the currently running instances of Stasis")]
+    #[command(about = "Stop the currently running instances of Stasys")]
     Stop,
     
     #[command(about = "Display current session information")]
